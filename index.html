@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ocaklar Fısıltısı — Online Korku</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #07090d;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      gap: 10px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 960px;
+      background: #10141c;
+      border: 1px solid #232a38;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    h1 { font-size: 20px; color: #f87171; }
+    .muted { color: #94a3b8; font-size: 13px; }
+    input, button {
+      border-radius: 10px;
+      border: 1px solid #2d3648;
+      background: #171d29;
+      color: #f8fafc;
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: #991b1b; border-color: #ef4444; }
+    button.ok { background: #14532d; border-color: #22c55e; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .char-card {
+      background: #141923;
+      border: 2px solid #252d3d;
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .char-card.selected { border-color: #f87171; background: #221317; }
+    .char-card.taken { opacity: 0.55; border-style: dashed; }
+    .avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      margin: 0 auto 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; color: #0b0d12;
+    }
+
+    #stageWrap {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 10;
+      background: #000;
+      border: 1px solid #232a38;
+      border-radius: 14px;
+      overflow: hidden;
+      display: none;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    #cutscene {
+      position: absolute; inset: 0;
+      background: rgba(5, 7, 11, 0.94);
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px;
+      gap: 10px;
+    }
+    #cutscene.active { display: flex; }
+    .subtitle-box {
+      background: rgba(16, 20, 28, 0.95);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .speaker { color: #fca5a5; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+
+    /* Mobil kontroller */
+    #touchControls {
+      position: absolute; inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+    #touchControls.active { display: block; }
+    .pad {
+      position: absolute; left: 14px; bottom: 14px;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .stick {
+      position: absolute; left: 38px; top: 38px;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(248,113,113,0.75);
+    }
+    .actions {
+      position: absolute; right: 14px; bottom: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: auto;
+    }
+    .act-btn {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(16,20,28,0.85);
+      border: 1px solid #475569;
+      font-size: 13px;
+    }
+    .hud-bar {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+      pointer-events: none;
+    }
+    .tag {
+      background: rgba(10,13,18,0.82);
+      border: 1px solid #334155;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel" id="lobbyPanel">
+    <div class="row">
+      <div>
+        <h1>OCAKLAR FISILTI — LOBİ</h1>
+        <div class="muted" id="syncModeText">Senkron: Yerel/Sekme (Firebase eklenince online)</div>
+      </div>
+      <div class="row">
+        <input id="roomInput" value="OCAKLAR1" maxlength="10" style="width:120px" placeholder="Oda Kodu" />
+        <button id="joinBtn">Odaya Gir</button>
+      </div>
+    </div>
+
+    <div class="char-grid" id="charGrid"></div>
+
+    <div class="row">
+      <div class="muted" id="playersList">Odadakiler: bekleniyor...</div>
+      <div class="row">
+        <button id="readyBtn">Hazırım</button>
+        <button class="primary" id="startBtn">Ara Sahne &amp; Başla</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="stageWrap">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div class="hud-bar">
+      <div class="tag" id="phaseTag">Faz: Hazırlık</div>
+      <div class="tag" id="lootTag">Eşya: 0/4</div>
+      <div class="tag" id="batTag">Pil: 100%</div>
+    </div>
+
+    <div id="cutscene">
+      <div class="subtitle-box">
+        <div class="speaker" id="csSpeaker">ANLATICI</div>
+        <div id="csText"></div>
+      </div>
+      <div class="row">
+        <span class="muted">Giriş ara sahnesi (Rüzgar'ların evi)</span>
+        <button class="ok" id="csNextBtn">Devam Et</button>
+      </div>
+    </div>
+
+    <div id="touchControls">
+      <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
+      <div class="actions">
+        <button class="act-btn" id="btnFlash">Fener</button>
+        <button class="act-btn" id="btnHide">Saklan</button>
+        <button class="act-btn" id="btnMoto">Motor / Kazı</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // İstersen farklı cihazlardan online senkron için Firebase Realtime Database URL'sini ekle:
+    const FIREBASE_DB_URL = ""; // Örn: "https://senin-proje-default-rtdb.firebaseio.com"
+
+    const CHARACTERS = [
+      { id: "furkan", name: "Furkan", role: "Lider", color: "#f87171", readyNote: "Fotoğrafı bekliyor" },
+      { id: "enes",   name: "Enes",   role: "İzci",  color: "#fb923c", readyNote: "Fotoğrafı bekliyor" },
+      { id: "mert",   name: "Mert",   role: "Koruma",color: "#60a5fa", readyNote: "Gözlüksüz notlandı" },
+      { id: "ruzgar", name: "Rüzgar", role: "Ev Sahibi", color: "#cbd5e1", readyNote: "Gri hoodie notlandı" },
+      { id: "bartu",  name: "Bartu",  role: "Teknik",color: "#a78bfa", readyNote: "Fotoğrafı bekliyor" },
+      { id: "batu",   name: "Batu",   role: "Güç",   color: "#34d399", readyNote: "Siyah tişört notlandı" },
+    ];
+
+    const clientId = "p_" + Math.random().toString(36).slice(2, 8);
+    let roomCode = "OCAKLAR1";
+    let selectedChar = "furkan";
+    let isReady = false;
+    let roomState = { players: {}, phase: "lobby" };
+    let channel = null;
+
+    const charGrid = document.getElementById("charGrid");
+    const playersList = document.getElementById("playersList");
+    const roomInput = document.getElementById("roomInput");
+    const joinBtn = document.getElementById("joinBtn");
+    const readyBtn = document.getElementById("readyBtn");
+    const startBtn = document.getElementById("startBtn");
+    const lobbyPanel = document.getElementById("lobbyPanel");
+    const stageWrap = document.getElementById("stageWrap");
+    const cutsceneEl = document.getElementById("cutscene");
+    const csSpeaker = document.getElementById("csSpeaker");
+    const csText = document.getElementById("csText");
+    const csNextBtn = document.getElementById("csNextBtn");
+    const touchControls = document.getElementById("touchControls");
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const CUTSCENES = [
+      { speaker: "ANLATICI", text: "5 arkadaş ev merdivenlerinden çıkıp Rüzgar'ların evine doğru yola koyulur..." },
+      { speaker: "RÜZGAR", text: "Kapı açık, içeri girin. Fenerleri, kazmayı ve haritayı toplayıp planı kuralım." },
+      { speaker: "FURKAN", text: "Eşyalar tamamsa motorlara atlıyoruz. Erdek Ocaklar'daki kayalıklara gidiyoruz." },
+    ];
+    let csIndex = 0;
+
+    let world = {
+      phase: "house", // house -> riding -> ocaklar
+      loot: 0,
+      battery: 100,
+      flashlight: true,
+      hidden: false,
+      enemy: { x: 780, y: 460, speed: 78 },
+      items: [
+        { x: 240, y: 180, taken: false, label: "Harita" },
+        { x: 520, y: 150, taken: false, label: "Kazma" },
+        { x: 690, y: 340, taken: false, label: "Pil" },
+        { x: 340, y: 430, taken: false, label: "Anahtar" },
+      ],
+      me: { x: 140, y: 300, r: 14, speed: 155 }
+    };
+
+    function connectRoom(code) {
+      roomCode = (code || "OCAKLAR1").trim().toUpperCase();
+      if (channel) channel.close();
+      channel = new BroadcastChannel("ocaklar_room_" + roomCode);
+      channel.onmessage = (ev) => {
+        if (ev.data?.type === "state") {
+          roomState.players[ev.data.clientId] = ev.data.player;
+          if (ev.data.phase && ev.data.phase !== "lobby" && world.phase === "house") {
+            launchCutscene();
+          }
+          renderLobby();
+        }
+      };
+      publishPresence();
+      renderLobby();
+    }
+
+    async function publishPresence() {
+      const meData = {
+        id: clientId,
+        char: selectedChar,
+        ready: isReady,
+        x: world.me.x,
+        y: world.me.y,
+        ts: Date.now()
+      };
+      roomState.players[clientId] = meData;
+      if (channel) channel.postMessage({ type: "state", clientId, player: meData, phase: roomState.phase });
+
+      if (FIREBASE_DB_URL) {
+        try {
+          await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}/players/${clientId}.json`, {
+            method: "PUT",
+            body: JSON.stringify(meData)
+          });
+        } catch (_) {}
+      }
+    }
+
+    async function pollFirebase() {
+      if (!FIREBASE_DB_URL) return;
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}.json`);
+        const data = await res.json();
+        if (data?.players) {
+          const now = Date.now();
+          for (const [k, v] of Object.entries(data.players)) {
+            if (now - (v.ts || 0) < 15000) roomState.players[k] = v;
+          }
+          if (data.phase === "started" && lobbyPanel.style.display !== "none") {
+            launchCutscene();
+          }
+          renderLobby();
+        }
+      } catch (_) {}
+    }
+
+    function renderLobby() {
+      const takenMap = {};
+      Object.values(roomState.players).forEach(p => {
+        if (p.id !== clientId && Date.now() - (p.ts || 0) < 15000) {
+          takenMap[p.char] = p.id;
+        }
+      });
+
+      charGrid.innerHTML = "";
+      CHARACTERS.forEach(c => {
+        const isTaken = !!takenMap[c.id];
+        const isSel = selectedChar === c.id;
+        const div = document.createElement("div");
+        div.className = `char-card ${isSel ? "selected" : ""} ${isTaken ? "taken" : ""}`;
+        div.innerHTML = `
+          <div class="avatar" style="background:${c.color}">${c.name[0]}</div>
+          <div><b>${c.name}</b> <span class="muted">(${c.role})</span></div>
+          <div class="muted" style="margin-top:4px">${isTaken ? "Seçildi" : c.readyNote}</div>
+        `;
+        div.onclick = () => {
+          if (isTaken) return;
+          selectedChar = c.id;
+          publishPresence();
+          renderLobby();
+        };
+        charGrid.appendChild(div);
+      });
+
+      const activePlayers = Object.values(roomState.players).filter(p => Date.now() - (p.ts || 0) < 15000);
+      playersList.textContent = "Odadakiler: " + activePlayers.map(p => {
+        const ch = CHARACTERS.find(x => x.id === p.char)?.name || p.char;
+        return `${ch}${p.ready ? " ✓" : ""}`;
+      }).join(", ");
+    }
+
+    function launchCutscene() {
+      lobbyPanel.style.display = "none";
+      stageWrap.style.display = "block";
+      touchControls.classList.add("active");
+      csIndex = 0;
+      csSpeaker.textContent = CUTSCENES[0].speaker;
+      csText.textContent = CUTSCENES[0].text;
+      cutsceneEl.classList.add("active");
+      requestAnimationFrame(gameLoop);
+    }
+
+    csNextBtn.onclick = () => {
+      csIndex++;
+      if (csIndex < CUTSCENES.length) {
+        csSpeaker.textContent = CUTSCENES[csIndex].speaker;
+        csText.textContent = CUTSCENES[csIndex].text;
+      } else {
+        cutsceneEl.classList.remove("active");
+        world.phase = "house";
+      }
+    };
+
+    joinBtn.onclick = () => connectRoom(roomInput.value);
+    readyBtn.onclick = () => {
+      isReady = !isReady;
+      readyBtn.classList.toggle("ok", isReady);
+      publishPresence();
+      renderLobby();
+    };
+    startBtn.onclick = async () => {
+      roomState.phase = "started";
+      if (FIREBASE_DB_URL) {
+        try {
+          await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}/phase.json`, { method: "PUT", body: JSON.stringify("started") });
+        } catch (_) {}
+      }
+      launchCutscene();
+    };
+
+    // Klavye + Dokunmatik Joystick
+    const keys = {};
+    let joyVec = { x: 0, y: 0 };
+    window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+    const pad = document.getElementById("pad");
+    const stick = document.getElementById("stick");
+    function handlePad(clientX, clientY) {
+      const r = pad.getBoundingClientRect();
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const max = 38;
+      const len = Math.hypot(dx, dy) || 1;
+      const cl = Math.min(max, len);
+      const nx = (dx / len) * cl;
+      const ny = (dy / len) * cl;
+      stick.style.transform = `translate(${nx}px, ${ny}px)`;
+      joyVec = { x: nx / max, y: ny / max };
+    }
+    pad.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") handlePad(e.clientX, e.clientY); });
+    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); handlePad(e.clientX, e.clientY); });
+    pad.addEventListener("pointerup", () => { stick.style.transform = "translate(0,0)"; joyVec = { x: 0, y: 0 }; });
+
+    document.getElementById("btnFlash").onclick = () => { world.flashlight = !world.flashlight; };
+    document.getElementById("btnHide").onclick = () => { world.hidden = !world.hidden; if (world.hidden) world.flashlight = false; };
+    document.getElementById("btnMoto").onclick = () => {
+      if (world.phase === "house" && world.loot >= 4) {
+        world.phase = "ocaklar";
+        world.me.x = 120; world.me.y = 300;
+      }
+    };
+
+    let last = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      let vx = joyVec.x, vy = joyVec.y;
+      if (keys["w"] || keys["arrowup"]) vy -= 1;
+      if (keys["s"] || keys["arrowdown"]) vy += 1;
+      if (keys["a"] || keys["arrowleft"]) vx -= 1;
+      if (keys["d"] || keys["arrowright"]) vx += 1;
+      const mag = Math.hypot(vx, vy);
+      if (mag > 0.1 && !world.hidden) {
+        world.me.x = Math.max(24, Math.min(canvas.width - 24, world.me.x + (vx / Math.max(1, mag)) * world.me.speed * dt));
+        world.me.y = Math.max(24, Math.min(canvas.height - 24, world.me.y + (vy / Math.max(1, mag)) * world.me.speed * dt));
+      }
+
+      if (world.phase === "house") {
+        for (const it of world.items) {
+          if (!it.taken && Math.hypot(it.x - world.me.x, it.y - world.me.y) < 30) {
+            it.taken = true;
+            world.loot++;
+          }
+        }
+        if (world.loot >= 4 && (keys["e"] || keys["m"])) world.phase = "ocaklar";
+      } else {
+        const ang = Math.atan2(world.me.y - world.enemy.y, world.me.x - world.enemy.x);
+        const spd = world.hidden ? world.enemy.speed * 0.35 : world.enemy.speed;
+        world.enemy.x += Math.cos(ang) * spd * dt;
+        world.enemy.y += Math.sin(ang) * spd * dt;
+      }
+
+      if (world.flashlight && world.battery > 0) {
+        world.battery = Math.max(0, world.battery - dt * 2.5);
+      } else {
+        world.battery = Math.min(100, world.battery + dt * 1.2);
+      }
+
+      // Çizim
+      ctx.fillStyle = world.phase === "house" ? "#131822" : "#080b0f";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Eşyalar (ev fazı)
+      if (world.phase === "house") {
+        for (const it of world.items) {
+          if (it.taken) continue;
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(it.x - 10, it.y - 10, 20, 20);
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "12px sans-serif";
+          ctx.fillText(it.label, it.x - 18, it.y - 14);
+        }
+      } else {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(world.enemy.x, world.enemy.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Diğer oyuncular
+      Object.values(roomState.players).forEach(p => {
+        if (p.id === clientId) return;
+        const ch = CHARACTERS.find(x => x.id === p.char);
+        ctx.fillStyle = ch?.color || "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(p.x || 200, p.y || 200, 12, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Ben
+      const myCh = CHARACTERS.find(x => x.id === selectedChar);
+      ctx.fillStyle = world.hidden ? "#38bdf8" : (myCh?.color || "#fff");
+      ctx.beginPath();
+      ctx.arc(world.me.x, world.me.y, world.me.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Karanlık maskesi
+      const mask = document.createElement("canvas");
+      mask.width = canvas.width; mask.height = canvas.height;
+      const mctx = mask.getContext("2d");
+      mctx.fillStyle = world.phase === "house" ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.9)";
+      mctx.fillRect(0, 0, mask.width, mask.height);
+      mctx.globalCompositeOperation = "destination-out";
+      const rad = (world.flashlight && world.battery > 0) ? 170 : 65;
+      const grad = mctx.createRadialGradient(world.me.x, world.me.y, 12, world.me.x, world.me.y, rad);
+      grad.addColorStop(0, "rgba(0,0,0,1)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      mctx.fillStyle = grad;
+      mctx.beginPath();
+      mctx.arc(world.me.x, world.me.y, rad, 0, Math.PI * 2);
+      mctx.fill();
+      ctx.drawImage(mask, 0, 0);
+
+      document.getElementById("phaseTag").textContent = "Faz: " + (world.phase === "house" ? "Rüzgar'ın Evi (4 Eşya Topla)" : "Erdek Ocaklar — Kaçış");
+      document.getElementById("lootTag").textContent = `Eşya: ${world.loot}/4` + (world.loot >= 4 ? " (Motor/Kazı hazır)" : "");
+      document.getElementById("batTag").textContent = `Pil: ${Math.round(world.battery)}%`;
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    if (FIREBASE_DB_URL) {
+      document.getElementById("syncModeText").textContent = "Senkron: Online (Firebase aktif)";
+      setInterval(pollFirebase, 1200);
+    }
+    setInterval(publishPresence, 2000);
+    connectRoom(roomCode);
+  </script>
+</body>
+</html>
