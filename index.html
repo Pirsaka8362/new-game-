@@ -3,204 +3,230 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ocaklar — Karakter & Animasyon Testi</title>
+  <title>Ocaklar — FPS Karakter & Animasyon Testi</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       background: #14171f;
       color: #e5e7eb;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      gap: 10px;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+    }
+    #view { width: 100%; height: 100%; display: block; }
+    .hud-top {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
     }
     .bar {
-      width: 100%;
-      max-width: 960px;
-      background: #1c212d;
-      border: 1px solid #2e3648;
-      border-radius: 12px;
-      padding: 10px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
+      pointer-events: auto;
+      background: rgba(20, 23, 31, 0.85);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      font-size: 12px;
     }
-    .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    button, input, select {
-      background: #252c3b;
-      color: #f8fafc;
-      border: 1px solid #3c465c;
-      border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 13px;
-      cursor: pointer;
+    button {
+      background: #252c3b; color: #f8fafc;
+      border: 1px solid #475569; border-radius: 7px;
+      padding: 5px 9px; font-size: 12px; cursor: pointer;
     }
     button.active { background: #b91c1c; border-color: #f87171; font-weight: 600; }
-    button.ok { background: #14532d; border-color: #22c55e; font-weight: 600; }
-    .stage {
-      position: relative;
-      width: 100%;
-      max-width: 960px;
-      aspect-ratio: 16 / 9;
-      background: #1b1f29;
-      border: 1px solid #2e3648;
-      border-radius: 14px;
-      overflow: hidden;
-    }
-    canvas { width: 100%; height: 100%; display: block; }
-    .hint { font-size: 12px; color: #94a3b8; }
+    button.ok { background: #14532d; border-color: #22c55e; }
     .pad {
-      position: absolute; left: 14px; bottom: 14px;
+      position: fixed; left: 16px; bottom: 16px;
       width: 104px; height: 104px; border-radius: 50%;
       background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.22);
       touch-action: none;
+      z-index: 10;
     }
     .stick {
       position: absolute; left: 34px; top: 34px;
       width: 36px; height: 36px; border-radius: 50%;
       background: rgba(248,113,113,0.85);
     }
+    .hint {
+      position: fixed; bottom: 16px; right: 16px;
+      background: rgba(20, 23, 31, 0.78);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px; color: #cbd5e1;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
-  <div class="bar">
-    <div class="group">
-      <input id="roomInput" value="OCAKLAR1" maxlength="10" style="width:96px" />
-      <select id="charSelect"></select>
-      <button id="joinBtn">Odaya Bağlan</button>
-      <button id="botToggleBtn" class="ok">Botlar: Açık (5)</button>
-      <span class="hint" id="syncStatus">Senkron: hazırlanıyor</span>
+  <canvas id="view"></canvas>
+
+  <div class="hud-top">
+    <div class="bar">
+      <b>Furkan (1. Şahıs)</b>
+      <button id="botToggle" class="ok">Botlar: Açık (5)</button>
+      <span id="syncText" style="color:#94a3b8">Senkron: hazırlanıyor</span>
     </div>
-    <div class="group" id="animButtons">
+    <div class="bar" id="animBar">
       <button data-anim="idle" class="active">Idle</button>
       <button data-anim="walk">Walk</button>
       <button data-anim="run">Run</button>
       <button data-anim="scared">Scared</button>
-      <button id="resetPosBtn">Sıfırla</button>
+      <button id="resetBtn">Konumu Sıfırla</button>
     </div>
   </div>
 
-  <div class="stage">
-    <canvas id="c" width="960" height="540"></canvas>
-    <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
-  </div>
-  <div class="hint">Sen Furkan'sın; kalan 5 kişi boş alanda bot olarak duruyor. WASD / Ok tuşları veya joystick ile gez, üstten animasyonları test et.</div>
+  <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
+  <div class="hint">Bakmak için ekrana basılı tutup sürükle • Hareket: WASD / Joystick</div>
 
-  <script>
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
     const FIREBASE_DB_URL = "https://ocaklar-oyun-default-rtdb.europe-west1.firebasedatabase.app";
+    const roomCode = "OCAKLAR1";
+    const clientId = "u_" + Math.random().toString(36).slice(2, 7);
 
     const CHARS = [
-      { id: "furkan", name: "Furkan", role: "Lider",     shirt: "#5b2a2f", hair: "#6b442a", skin: "#e7be9e", hoodie: false, build: 1.0 },
-      { id: "enes",   name: "Enes",   role: "İzci",      shirt: "#e5e7eb", hair: "#2b211b", skin: "#e2b595", hoodie: false, build: 0.96 },
-      { id: "mert",   name: "Mert",   role: "Koruma",    shirt: "#334155", hair: "#3b2f2f", skin: "#ddb092", hoodie: false, build: 1.04 },
-      { id: "ruzgar", name: "Rüzgar", role: "Ev Sahibi", shirt: "#9ca3af", hair: "#4a3728", skin: "#e5ba9a", hoodie: true,  build: 1.02 },
-      { id: "bartu",  name: "Bartu",  role: "Teknik",    shirt: "#18181b", hair: "#171717", skin: "#d9ac8e", hoodie: false, build: 1.0 },
-      { id: "batu",   name: "Batu",   role: "Güç",       shirt: "#111827", hair: "#1f2937", skin: "#cfa082", hoodie: false, build: 1.14 },
+      { id: "enes",   name: "Enes",   shirt: 0xe5e7eb, hair: 0x2b211b, skin: 0xe2b595, hoodie: false, build: 0.96, x: -4.2, z: -6 },
+      { id: "mert",   name: "Mert",   shirt: 0x334155, hair: 0x3b2f2f, skin: 0xddb092, hoodie: false, build: 1.04, x: -2.1, z: -6.5 },
+      { id: "ruzgar", name: "Rüzgar", shirt: 0x9ca3af, hair: 0x4a3728, skin: 0xe5ba9a, hoodie: true,  build: 1.02, x:  0.0, z: -7 },
+      { id: "bartu",  name: "Bartu",  shirt: 0x18181b, hair: 0x171717, skin: 0xd9ac8e, hoodie: false, build: 1.00, x:  2.1, z: -6.5 },
+      { id: "batu",   name: "Batu",   shirt: 0x111827, hair: 0x1f2937, skin: 0xcfa082, hoodie: false, build: 1.14, x:  4.2, z: -6 },
     ];
 
-    const clientId = "u_" + Math.random().toString(36).slice(2, 7);
-    let roomCode = "OCAKLAR1";
-    let myCharId = "furkan";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1b1f29);
+    scene.fog = new THREE.Fog(0x1b1f29, 14, 42);
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("view"), antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Sade test ışığı
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1f2937, 1.1);
+    scene.add(hemi);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(5, 10, 6);
+    scene.add(dirLight);
+
+    // Boş zemin + ızgara
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({ color: 0x222733, roughness: 0.9 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+    scene.add(new THREE.GridHelper(80, 80, 0x3b4559, 0x2a3140));
+
+    // İsim etiketi oluşturucu
+    function makeLabel(text) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 64;
+      const g = c.getContext("2d");
+      g.fillStyle = "rgba(15, 23, 42, 0.72)";
+      g.fillRect(28, 12, 200, 40);
+      g.fillStyle = "#f8fafc";
+      g.font = "bold 26px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 128, 32);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.5, 0.38, 1);
+      sprite.position.y = 2.2;
+      return sprite;
+    }
+
+    // 3D karakter yapıcı
+    function createCharacter(ch) {
+      const group = new THREE.Group();
+      const s = ch.build;
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: ch.skin });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: ch.shirt });
+      const hairMat = new THREE.MeshStandardMaterial({ color: ch.hair });
+      const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+
+      // Bacaklar
+      const legGeo = new THREE.BoxGeometry(0.22 * s, 0.78, 0.24);
+      const leftLeg = new THREE.Mesh(legGeo, pantMat);
+      leftLeg.position.set(-0.15 * s, 0.39, 0);
+      const rightLeg = new THREE.Mesh(legGeo, pantMat);
+      rightLeg.position.set(0.15 * s, 0.39, 0);
+      group.add(leftLeg, rightLeg);
+
+      // Gövde
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.72, 0.3), shirtMat);
+      body.position.y = 1.14;
+      group.add(body);
+
+      // Kollar
+      const armGeo = new THREE.BoxGeometry(0.17 * s, 0.62, 0.19);
+      const leftArm = new THREE.Mesh(armGeo, shirtMat);
+      leftArm.position.set(-0.39 * s, 1.16, 0);
+      const rightArm = new THREE.Mesh(armGeo, shirtMat);
+      rightArm.position.set(0.39 * s, 1.16, 0);
+      group.add(leftArm, rightArm);
+
+      // Kafa
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.36), skinMat);
+      head.position.y = 1.72;
+      group.add(head);
+
+      // Saç
+      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.14, 0.39), hairMat);
+      hair.position.y = 1.88;
+      group.add(hair);
+
+      // İsim etiketi
+      group.add(makeLabel(ch.name + " (Bot)"));
+
+      group.position.set(ch.x, 0, ch.z);
+      group.userData = { baseX: ch.x, baseZ: ch.z, leftLeg, rightLeg, leftArm, rightArm, body, head };
+      return group;
+    }
+
+    const botGroup = new THREE.Group();
+    const botMeshes = CHARS.map(ch => {
+      const m = createCharacter(ch);
+      botGroup.add(m);
+      return m;
+    });
+    scene.add(botGroup);
+
+    // 1. Şahıs kamera kontrolü (Furkan'ın gözü)
+    const player = { x: 0, y: 1.65, z: 0, yaw: 0, pitch: 0 };
     let animMode = "idle";
     let botsEnabled = true;
-    let remotePlayers = {};
-
-    const canvas = document.getElementById("c");
-    const ctx = canvas.getContext("2d");
-    const charSelect = document.getElementById("charSelect");
-    const syncStatus = document.getElementById("syncStatus");
-    const botToggleBtn = document.getElementById("botToggleBtn");
-
-    CHARS.forEach(ch => {
-      const opt = document.createElement("option");
-      opt.value = ch.id;
-      opt.textContent = `${ch.name} (${ch.role})`;
-      charSelect.appendChild(opt);
-    });
-    charSelect.value = "furkan";
-
-    const slots = [
-      { x: 180, y: 340 },
-      { x: 320, y: 340 },
-      { x: 460, y: 340 },
-      { x: 600, y: 340 },
-      { x: 740, y: 340 },
-      { x: 850, y: 340 },
-    ];
-
-    let me = { x: 180, y: 340, dir: 1 };
-
-    // 5 botun başlangıç durumu (senin seçtiğin karakter hariç)
-    let bots = [];
-    function rebuildBots() {
-      const others = CHARS.filter(c => c.id !== myCharId).slice(0, 5);
-      const botAnims = ["idle", "idle", "walk", "scared", "idle"];
-      bots = others.map((ch, i) => ({
-        id: "bot_" + ch.id,
-        charId: ch.id,
-        baseX: 310 + i * 135,
-        baseY: 340,
-        x: 310 + i * 135,
-        y: 340,
-        dir: i % 2 === 0 ? 1 : -1,
-        anim: botAnims[i % botAnims.length],
-        phase: i * 1.3
-      }));
-    }
-
-    function resetPositions() {
-      const idx = CHARS.findIndex(c => c.id === myCharId);
-      const s = slots[idx] || slots[0];
-      me.x = s.x;
-      me.y = s.y;
-      rebuildBots();
-    }
-
-    charSelect.onchange = () => {
-      myCharId = charSelect.value;
-      resetPositions();
-      pushState();
-    };
-
-    botToggleBtn.onclick = () => {
-      botsEnabled = !botsEnabled;
-      botToggleBtn.textContent = botsEnabled ? "Botlar: Açık (5)" : "Botlar: Kapalı";
-      botToggleBtn.classList.toggle("ok", botsEnabled);
-    };
-
-    document.getElementById("joinBtn").onclick = () => {
-      roomCode = (document.getElementById("roomInput").value || "OCAKLAR1").trim().toUpperCase();
-      pushState();
-    };
-
-    document.getElementById("resetPosBtn").onclick = () => {
-      resetPositions();
-      pushState();
-    };
-
-    document.querySelectorAll("#animButtons button[data-anim]").forEach(btn => {
-      btn.onclick = () => {
-        animMode = btn.dataset.anim;
-        document.querySelectorAll("#animButtons button[data-anim]").forEach(b => b.classList.toggle("active", b === btn));
-        pushState();
-      };
-    });
 
     const keys = {};
     let joy = { x: 0, y: 0 };
     window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
     window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 
+    // Ekrana basılı tutup etrafa bakma (mobil + PC)
+    let looking = false, lastX = 0, lastY = 0;
+    const viewEl = document.getElementById("view");
+    viewEl.addEventListener("pointerdown", e => { looking = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("pointerup", () => { looking = false; });
+    window.addEventListener("pointermove", e => {
+      if (!looking) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      player.yaw -= dx * 0.0045;
+      player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - dy * 0.0045));
+    });
+
+    // Sol joystick
     const pad = document.getElementById("pad");
     const stick = document.getElementById("stick");
-    function updateStick(cx, cy) {
+    function setStick(cx, cy) {
       const r = pad.getBoundingClientRect();
       const dx = cx - (r.left + r.width / 2);
       const dy = cy - (r.top + r.height / 2);
@@ -212,170 +238,107 @@
       stick.style.transform = `translate(${nx}px, ${ny}px)`;
       joy = { x: nx / max, y: ny / max };
     }
-    pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY); });
-    pad.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") updateStick(e.clientX, e.clientY); });
+    pad.addEventListener("pointerdown", e => { e.stopPropagation(); pad.setPointerCapture(e.pointerId); setStick(e.clientX, e.clientY); });
+    pad.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") setStick(e.clientX, e.clientY); });
     pad.addEventListener("pointerup", () => { stick.style.transform = "translate(0,0)"; joy = { x: 0, y: 0 }; });
 
-    async function pushState() {
-      const payload = { id: clientId, char: myCharId, x: me.x, y: me.y, dir: me.dir, anim: animMode, ts: Date.now() };
-      if (!FIREBASE_DB_URL) return;
+    // UI butonları
+    const botToggle = document.getElementById("botToggle");
+    botToggle.onclick = () => {
+      botsEnabled = !botsEnabled;
+      botGroup.visible = botsEnabled;
+      botToggle.textContent = botsEnabled ? "Botlar: Açık (5)" : "Botlar: Kapalı";
+      botToggle.classList.toggle("ok", botsEnabled);
+    };
+
+    document.querySelectorAll("#animBar button[data-anim]").forEach(btn => {
+      btn.onclick = () => {
+        animMode = btn.dataset.anim;
+        document.querySelectorAll("#animBar button[data-anim]").forEach(b => b.classList.toggle("active", b === btn));
+      };
+    });
+
+    document.getElementById("resetBtn").onclick = () => {
+      player.x = 0; player.z = 0; player.yaw = 0; player.pitch = 0;
+    };
+
+    // Firebase canlı konum gönderimi
+    const syncText = document.getElementById("syncText");
+    async function pushPos() {
       try {
         await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}/players/${clientId}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ char: "furkan", x: player.x, z: player.z, yaw: player.yaw, anim: animMode, ts: Date.now() })
         });
-        syncStatus.textContent = `Senkron: Online (${roomCode})`;
+        syncText.textContent = `Senkron: Online (${roomCode})`;
       } catch (_) {
-        syncStatus.textContent = "Senkron: Yerel mod";
+        syncText.textContent = "Senkron: Yerel mod";
       }
     }
+    setInterval(pushPos, 1500);
+    pushPos();
 
-    async function pullState() {
-      if (!FIREBASE_DB_URL) return;
-      try {
-        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}/players.json`);
-        const data = await res.json();
-        if (data) remotePlayers = data;
-      } catch (_) {}
-    }
-
-    function drawCharacter(ch, x, y, t, mode, dir, label, isBot) {
-      const breath = mode === "idle" ? Math.sin(t * 3.2) * 2.5 : 0;
-      const shakeX = mode === "scared" ? Math.sin(t * 38) * 3 : 0;
-      const strideRate = mode === "run" ? 15 : mode === "walk" ? 8 : 0;
-      const legSwing = strideRate ? Math.sin(t * strideRate) * (mode === "run" ? 14 : 9) : 0;
-      const armSwing = -legSwing * 0.8;
-      const bob = strideRate ? Math.abs(Math.cos(t * strideRate)) * (mode === "run" ? 7 : 4) : 0;
-
-      ctx.save();
-      ctx.translate(x + shakeX, y - bob);
-
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
-      ctx.beginPath();
-      ctx.ellipse(0, 62 + bob, 24 * ch.build, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#1f2937";
-      ctx.lineWidth = 9 * ch.build;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-7, 24); ctx.lineTo(-7 + legSwing * dir, 58);
-      ctx.moveTo(7, 24);  ctx.lineTo(7 - legSwing * dir, 58);
-      ctx.stroke();
-
-      ctx.fillStyle = ch.shirt;
-      const w = 34 * ch.build;
-      ctx.beginPath();
-      ctx.roundRect(-w / 2, -16 + breath * 0.5, w, 44, 10);
-      ctx.fill();
-
-      if (ch.hoodie) {
-        ctx.strokeStyle = "#d1d5db";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-5, -10); ctx.lineTo(-5, 6);
-        ctx.moveTo(5, -10);  ctx.lineTo(5, 6);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = ch.shirt;
-      ctx.lineWidth = 8 * ch.build;
-      ctx.beginPath();
-      ctx.moveTo(-w / 2, -10); ctx.lineTo(-w / 2 - 4, 16 + armSwing * dir);
-      ctx.moveTo(w / 2, -10);  ctx.lineTo(w / 2 + 4, 16 - armSwing * dir);
-      ctx.stroke();
-
-      ctx.fillStyle = ch.skin;
-      ctx.beginPath();
-      ctx.arc(0, -34 + breath, 17, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = ch.hair;
-      ctx.beginPath();
-      ctx.arc(0, -39 + breath, 18, Math.PI * 0.95, Math.PI * 2.05);
-      ctx.fill();
-
-      ctx.fillStyle = "#0f172a";
-      const eyeOffset = dir * 3;
-      ctx.beginPath();
-      ctx.arc(-5 + eyeOffset, -33 + breath, 2.2, 0, Math.PI * 2);
-      ctx.arc(6 + eyeOffset,  -33 + breath, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = isBot ? "#cbd5e1" : "#f8fafc";
-      ctx.font = "600 12px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(label || ch.name, 0, -64 + breath);
-
-      ctx.restore();
-    }
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
 
     let last = performance.now();
-    function loop(now) {
+    function animate(now) {
+      requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - last) / 1000);
       const t = now / 1000;
       last = now;
 
-      let vx = joy.x, vy = joy.y;
-      if (keys["w"] || keys["arrowup"]) vy -= 1;
-      if (keys["s"] || keys["arrowdown"]) vy += 1;
-      if (keys["a"] || keys["arrowleft"]) vx -= 1;
-      if (keys["d"] || keys["arrowright"]) vx += 1;
+      // Hareket girdisi
+      let moveF = -joy.y;
+      let moveR = joy.x;
+      if (keys["w"] || keys["arrowup"]) moveF += 1;
+      if (keys["s"] || keys["arrowdown"]) moveF -= 1;
+      if (keys["d"] || keys["arrowright"]) moveR += 1;
+      if (keys["a"] || keys["arrowleft"]) moveR -= 1;
 
-      const mag = Math.hypot(vx, vy);
-      let activeAnim = animMode;
-      if (mag > 0.12) {
-        const speed = animMode === "run" ? 260 : 140;
-        me.x = Math.max(40, Math.min(canvas.width - 40, me.x + (vx / Math.max(1, mag)) * speed * dt));
-        me.y = Math.max(90, Math.min(canvas.height - 65, me.y + (vy / Math.max(1, mag)) * speed * dt));
-        me.dir = vx >= 0 ? 1 : -1;
-        if (animMode === "idle") activeAnim = "walk";
+      const speed = animMode === "run" ? 6.2 : 3.4;
+      const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+      if (Math.hypot(moveF, moveR) > 0.05) {
+        player.x += (-sin * moveF + cos * moveR) * speed * dt;
+        player.z += (-cos * moveF - sin * moveR) * speed * dt;
       }
 
-      // Boş sahne
-      ctx.fillStyle = "#1b1f29";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = "rgba(255,255,255,0.04)";
-      for (let gx = 0; gx < canvas.width; gx += 48) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke(); }
-      for (let gy = 0; gy < canvas.height; gy += 48) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke(); }
+      // 1. şahıs kamera
+      camera.position.set(player.x, player.y, player.z);
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
 
-      // Gerçek uzak oyuncular
-      const realChars = new Set();
-      Object.values(remotePlayers).forEach(p => {
-        if (!p || p.id === clientId || Date.now() - (p.ts || 0) > 20000) return;
-        realChars.add(p.char);
-        const ch = CHARS.find(c => c.id === p.char) || CHARS[0];
-        drawCharacter(ch, p.x, p.y, t, p.anim || "idle", p.dir || 1, ch.name, false);
+      // 5 botun animasyonları
+      botMeshes.forEach((m, i) => {
+        const u = m.userData;
+        const rate = animMode === "run" ? 12 : animMode === "walk" ? 6.5 : 2.5;
+        const amp = animMode === "run" ? 0.85 : animMode === "walk" ? 0.5 : 0;
+
+        if (animMode === "scared") {
+          m.position.x = u.baseX + Math.sin(t * 42 + i) * 0.06;
+          u.leftArm.rotation.x = -0.9;
+          u.rightArm.rotation.x = -0.9;
+          u.leftLeg.rotation.x = 0;
+          u.rightLeg.rotation.x = 0;
+        } else {
+          m.position.x = u.baseX;
+          const sw = Math.sin(t * rate + i * 0.9) * amp;
+          u.leftLeg.rotation.x = sw;
+          u.rightLeg.rotation.x = -sw;
+          u.leftArm.rotation.x = -sw * 0.8;
+          u.rightArm.rotation.x = sw * 0.8;
+          u.body.position.y = 1.14 + Math.sin(t * 2.8 + i) * 0.025;
+        }
       });
 
-      // 5 Bot (gerçek oyuncu o karaktere girerse o bot gizlenir)
-      if (botsEnabled) {
-        bots.forEach(b => {
-          if (realChars.has(b.charId)) return;
-          const ch = CHARS.find(c => c.id === b.charId);
-          if (!ch) return;
-          if (b.anim === "walk") {
-            const offset = Math.sin(t * 1.1 + b.phase) * 32;
-            b.x = b.baseX + offset;
-            b.dir = Math.cos(t * 1.1 + b.phase) >= 0 ? 1 : -1;
-          }
-          drawCharacter(ch, b.x, b.y, t, b.anim, b.dir, `${ch.name} (Bot)`, true);
-        });
-      }
-
-      // Sen (Furkan)
-      const myCh = CHARS.find(c => c.id === myCharId) || CHARS[0];
-      drawCharacter(myCh, me.x, me.y, t, activeAnim, me.dir, `${myCh.name} (Sen)`, false);
-
-      requestAnimationFrame(loop);
+      renderer.render(scene, camera);
     }
-
-    resetPositions();
-    pushState();
-    setInterval(pushState, 1500);
-    setInterval(pullState, 900);
-    requestAnimationFrame(loop);
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
