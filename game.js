@@ -1,40 +1,124 @@
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
-import { GLTFLoader } from "https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js";
 import { CHARACTERS, FIREBASE_DB_URL, ROOM_CODE } from "./characters.js";
 
 const clientId = "u_" + Math.random().toString(36).slice(2, 7);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x11151c);
-scene.fog = new THREE.FogExp2(0x11151c, 0.032);
+scene.background = new THREE.Color(0x06090f);
+scene.fog = new THREE.FogExp2(0x080c14, 0.052);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 140);
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("view"), antialias: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
-scene.add(new THREE.AmbientLight(0x64748b, 0.65));
-const keyLight = new THREE.DirectionalLight(0xcbd5e1, 1.35);
-keyLight.position.set(4, 9, 8);
-scene.add(keyLight);
+// Gece & korku aydınlatması
+scene.add(new THREE.AmbientLight(0x1e293b, 0.42));
+const moonLight = new THREE.DirectionalLight(0x64748b, 0.45);
+moonLight.position.set(-18, 28, -22);
+scene.add(moonLight);
 
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(80, 80),
-  new THREE.MeshStandardMaterial({ color: 0x191e27, roughness: 0.95 })
+// Furkan'ın el feneri (1. şahıs)
+const flashlight = new THREE.SpotLight(0xe2e8f0, 7.5, 34, Math.PI * 0.22, 0.55, 1.2);
+flashlight.position.set(0, 0, 0);
+const flashlightTarget = new THREE.Object3D();
+flashlightTarget.position.set(0, -0.08, -12);
+camera.add(flashlight, flashlightTarget);
+flashlight.target = flashlightTarget;
+scene.add(camera);
+
+// Zemin (taşlı toprak + kıyı şeridi)
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(160, 160),
+  new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.96 })
 );
-floor.rotation.x = -Math.PI / 2;
-scene.add(floor);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
 
-const grid = new THREE.GridHelper(80, 80, 0x2c3545, 0x202733);
-grid.position.y = 0.01;
-scene.add(grid);
+const shore = new THREE.Mesh(
+  new THREE.PlaneGeometry(160, 26),
+  new THREE.MeshStandardMaterial({ color: 0x07131f, roughness: 0.35, metalness: 0.2 })
+);
+shore.rotation.x = -Math.PI / 2;
+shore.position.set(0, 0.02, -46);
+scene.add(shore);
+
+// Patika taşları
+const pathMat = new THREE.MeshStandardMaterial({ color: 0x1e242d, roughness: 0.95 });
+for (let z = 6; z >= -36; z -= 4.5) {
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 2.2), pathMat);
+  slab.position.set(Math.sin(z * 0.08) * 2.2, 0.03, z);
+  scene.add(slab);
+}
+
+// Ocaklar kayalıkları & eski kulübe silueti
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x1f252e, roughness: 0.98 });
+function seededRand(seed) {
+  const x = Math.sin(seed * 9301 + 49297) * 233280;
+  return x - Math.floor(x);
+}
+
+for (let i = 0; i < 42; i++) {
+  const r1 = seededRand(i + 1);
+  const r2 = seededRand(i + 101);
+  const r3 = seededRand(i + 211);
+  const angle = (i / 42) * Math.PI * 2;
+  const dist = 13 + r1 * 28;
+  const rx = Math.cos(angle) * dist;
+  const rz = Math.sin(angle) * dist - 8;
+  if (Math.hypot(rx, rz) < 6.5) continue;
+
+  const rock = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(1.6 + r2 * 3.8, 0),
+    rockMat
+  );
+  rock.scale.set(1.1 + r3 * 0.7, 0.7 + r2 * 1.4, 1.0 + r1 * 0.6);
+  rock.position.set(rx, rock.scale.y * 0.8, rz);
+  rock.rotation.set(r1 * 0.5, r2 * Math.PI, r3 * 0.4);
+  scene.add(rock);
+}
+
+// Eski kulübe / garaj
+const shack = new THREE.Group();
+const shackBody = new THREE.Mesh(
+  new THREE.BoxGeometry(7.2, 3.6, 5.4),
+  new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.95 })
+);
+shackBody.position.set(0, 1.8, 0);
+const roof = new THREE.Mesh(
+  new THREE.ConeGeometry(5.6, 2.2, 4),
+  new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.95 })
+);
+roof.rotation.y = Math.PI / 4;
+roof.position.set(0, 4.6, 0);
+shack.add(shackBody, roof);
+shack.position.set(-12, 0, -18);
+scene.add(shack);
+
+// Görev noktaları (4 adım)
+const QUESTS = [
+  { id: "key",       label: "Eski Anahtarı Al",        x: -10.5, z: -15.2, color: 0xf59e0b, done: false },
+  { id: "generator", label: "Jeneratörü Çalıştır",     x:  10.0, z: -14.5, color: 0x38bdf8, done: false },
+  { id: "note",      label: "Ocaklar Notunu Oku",      x:   0.0, z: -23.0, color: 0xf87171, done: false },
+  { id: "exit",      label: "Kıyı Çıkışına Ulaş",      x:   0.0, z: -35.5, color: 0x22c55e, done: false },
+];
+
+const questMeshes = QUESTS.map((q) => {
+  const mesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.55, 0),
+    new THREE.MeshStandardMaterial({ color: q.color, emissive: q.color, emissiveIntensity: 0.85 })
+  );
+  mesh.position.set(q.x, 1.15, q.z);
+  scene.add(mesh);
+  return mesh;
+});
 
 function makeLabel(text) {
   const c = document.createElement("canvas");
   c.width = 256; c.height = 64;
   const g = c.getContext("2d");
-  g.fillStyle = "rgba(10, 14, 20, 0.75)";
-  g.fillRect(20, 12, 216, 40);
+  g.fillStyle = "rgba(8, 12, 18, 0.78)";
+  g.fillRect(16, 12, 224, 40);
   g.fillStyle = "#e2e8f0";
   g.font = "600 24px system-ui, sans-serif";
   g.textAlign = "center";
@@ -46,7 +130,7 @@ function makeLabel(text) {
   return sprite;
 }
 
-function createFallbackCharacter(ch, x, z, labelText) {
+function createBotCharacter(ch, x, z, labelText) {
   const group = new THREE.Group();
   const s = ch.build;
   const skinMat = new THREE.MeshStandardMaterial({ color: ch.skin, roughness: 0.85 });
@@ -91,22 +175,22 @@ function createFallbackCharacter(ch, x, z, labelText) {
 
   group.add(headGroup, makeLabel(labelText));
   group.position.set(x, 0, z);
-  group.userData = { baseX: x, baseZ: z, leftLegGroup, rightLegGroup, leftArmGroup, rightArmGroup, torso, isFallback: true };
+  group.userData = { baseX: x, baseZ: z, leftLegGroup, rightLegGroup, leftArmGroup, rightArmGroup, torso };
   return group;
 }
 
 const botGroup = new THREE.Group();
 scene.add(botGroup);
 
-let glbTemplate = null;
-let glbAnimations = [];
 let botMeshes = [];
 let myCharId = "furkan";
 let animMode = "idle";
 let botsEnabled = true;
+let flashlightOn = true;
 
-const modelStatus = document.getElementById("modelStatus");
 const selectEl = document.getElementById("myCharSelect");
+const questHud = document.getElementById("questHud");
+const promptHud = document.getElementById("promptHud");
 
 CHARACTERS.forEach(c => {
   const opt = document.createElement("option");
@@ -120,54 +204,50 @@ function rebuildBots() {
   while (botGroup.children.length) botGroup.remove(botGroup.children[0]);
   const others = CHARACTERS.filter(c => c.id !== myCharId).slice(0, 5);
   const pos = [[-4.4, -6.2], [-2.2, -6.6], [0, -7.0], [2.2, -6.6], [4.4, -6.2]];
-
   botMeshes = others.map((ch, i) => {
-    const [x, z] = pos[i];
-    if (glbTemplate) {
-      const wrap = new THREE.Group();
-      const model = glbTemplate.clone(true);
-      model.scale.setScalar(ch.build);
-      wrap.add(model, makeLabel(`${ch.name} (Bot)`));
-      wrap.position.set(x, 0, z);
-
-      const mixer = new THREE.AnimationMixer(model);
-      const actions = {};
-      glbAnimations.forEach(clip => { actions[clip.name.toLowerCase()] = mixer.clipAction(clip); });
-      const idleAction = actions.idle || Object.values(actions)[0];
-      if (idleAction) idleAction.play();
-
-      wrap.userData = { baseX: x, baseZ: z, mixer, actions, activeName: "", isFallback: false };
-      botGroup.add(wrap);
-      return wrap;
-    }
-    const fb = createFallbackCharacter(ch, x, z, `${ch.name} (Bot)`);
-    botGroup.add(fb);
-    return fb;
+    const m = createBotCharacter(ch, pos[i][0], pos[i][1], `${ch.name} (Bot)`);
+    botGroup.add(m);
+    return m;
   });
 }
+rebuildBots();
 
-const loader = new GLTFLoader();
-loader.load(
-  "./assets/character.glb",
-  (gltf) => {
-    glbTemplate = gltf.scene;
-    glbAnimations = gltf.animations || [];
-    modelStatus.textContent = "Model: character.glb aktif";
-    rebuildBots();
-  },
-  undefined,
-  () => {
-    modelStatus.textContent = "Model: yedek (character.glb yok)";
-    rebuildBots();
-  }
-);
+function renderQuests() {
+  const doneCount = QUESTS.filter(q => q.done).length;
+  const active = QUESTS.find(q => !q.done);
+  questHud.innerHTML = `<b>Görevler (${doneCount}/${QUESTS.length}):</b> ` +
+    (active ? `${active.label} — [E] ile etkileş` : `<span style="color:#4ade80">Kıyı çıkışına ulaştınız, kaçış tamam!</span>`);
+}
+renderQuests();
 
 selectEl.onchange = () => { myCharId = selectEl.value; rebuildBots(); pushPos(); };
 
-const player = { x: 0, y: 1.65, z: 0, yaw: 0, pitch: 0 };
+const player = { x: 0, y: 1.65, z: 2.5, yaw: 0, pitch: 0 };
 const keys = {};
 let joy = { x: 0, y: 0 };
-window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+
+function tryInteract() {
+  const active = QUESTS.find(q => !q.done);
+  if (!active) return;
+  const dist = Math.hypot(player.x - active.x, player.z - active.z);
+  if (dist < 4.5) {
+    active.done = true;
+    const idx = QUESTS.indexOf(active);
+    questMeshes[idx].visible = false;
+    renderQuests();
+    pushPos();
+  }
+}
+
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "e") tryInteract();
+  if (k === "f") {
+    flashlightOn = !flashlightOn;
+    flashlight.intensity = flashlightOn ? 7.5 : 0;
+  }
+});
 window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 
 let looking = false, lastX = 0, lastY = 0;
@@ -210,7 +290,12 @@ document.querySelectorAll("#animBar button[data-anim]").forEach(btn => {
   };
 });
 
-document.getElementById("resetBtn").onclick = () => { player.x = 0; player.z = 0; player.yaw = 0; player.pitch = 0; };
+document.getElementById("interactBtn")?.addEventListener("click", tryInteract);
+document.getElementById("torchBtn")?.addEventListener("click", () => {
+  flashlightOn = !flashlightOn;
+  flashlight.intensity = flashlightOn ? 7.5 : 0;
+});
+document.getElementById("resetBtn").onclick = () => { player.x = 0; player.z = 2.5; player.yaw = 0; player.pitch = 0; };
 
 const syncText = document.getElementById("syncText");
 async function pushPos() {
@@ -218,7 +303,15 @@ async function pushPos() {
     await fetch(`${FIREBASE_DB_URL}/rooms/${ROOM_CODE}/players/${clientId}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ char: myCharId, x: player.x, z: player.z, yaw: player.yaw, anim: animMode, ts: Date.now() })
+      body: JSON.stringify({
+        char: myCharId,
+        x: player.x,
+        z: player.z,
+        yaw: player.yaw,
+        anim: animMode,
+        questsDone: QUESTS.filter(q => q.done).length,
+        ts: Date.now()
+      })
     });
     syncText.textContent = `Senkron: Online (${ROOM_CODE})`;
   } catch (_) { syncText.textContent = "Senkron: Yerel mod"; }
@@ -245,32 +338,37 @@ function animate(now) {
   if (keys["d"] || keys["arrowright"]) moveR += 1;
   if (keys["a"] || keys["arrowleft"]) moveR -= 1;
 
-  const speed = animMode === "run" ? 6.2 : 3.4;
+  const isRunning = Boolean(keys["shift"]) || animMode === "run";
+  const speed = isRunning ? 6.4 : 3.5;
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   if (Math.hypot(moveF, moveR) > 0.05) {
-    player.x += (-sin * moveF + cos * moveR) * speed * dt;
-    player.z += (-cos * moveF - sin * moveR) * speed * dt;
+    player.x = Math.max(-34, Math.min(34, player.x + (-sin * moveF + cos * moveR) * speed * dt));
+    player.z = Math.max(-42, Math.min(26, player.z + (-cos * moveF - sin * moveR) * speed * dt));
   }
 
-  camera.position.set(player.x, player.y, player.z);
+  camera.position.set(player.x, player.y + Math.sin(t * (isRunning ? 14 : 7)) * 0.03, player.z);
   camera.rotation.order = "YXZ";
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
 
+  // Görev kristallerini döndür & yakınlık uyarısı göster
+  const active = QUESTS.find(q => !q.done);
+  let nearText = "";
+  QUESTS.forEach((q, idx) => {
+    const m = questMeshes[idx];
+    if (!m.visible) return;
+    m.rotation.y = t * 1.4 + idx;
+    m.position.y = 1.15 + Math.sin(t * 2.5 + idx) * 0.14;
+    if (active && active.id === q.id && Math.hypot(player.x - q.x, player.z - q.z) < 4.5) {
+      nearText = `[E] ${q.label}`;
+    }
+  });
+  promptHud.textContent = nearText;
+  promptHud.style.opacity = nearText ? "1" : "0";
+
+  // 5 botun animasyonları
   botMeshes.forEach((m, i) => {
     const u = m.userData;
-    if (!u.isFallback) {
-      if (u.mixer) u.mixer.update(dt);
-      const target = u.actions?.[animMode] || u.actions?.idle;
-      if (target && u.activeName !== animMode) {
-        Object.values(u.actions).forEach(a => a.stop());
-        target.reset().play();
-        u.activeName = animMode;
-      }
-      m.position.x = animMode === "scared" ? u.baseX + Math.sin(t * 42 + i) * 0.05 : u.baseX;
-      return;
-    }
-
     const rate = animMode === "run" ? 12 : animMode === "walk" ? 6.5 : 2.5;
     const amp = animMode === "run" ? 0.85 : animMode === "walk" ? 0.5 : 0;
     if (animMode === "scared") {
