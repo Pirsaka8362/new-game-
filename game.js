@@ -252,3 +252,4 @@ document.getElementById("resetBtn").onclick = () => {
 
 // Firebase canlı konum senkronu
 const syncText = document.getElementById("
+window.addEventListener("error", (e) => console.error("RUNTIME_ERR:", e.message, e.lineno));
