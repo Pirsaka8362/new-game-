@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ocaklar — FPS Karakter & Animasyon Testi</title>
+  <title>Ocaklar — FPS Karakter & Yüz Testi</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -23,14 +23,14 @@
     }
     .bar {
       pointer-events: auto;
-      background: rgba(20, 23, 31, 0.85);
+      background: rgba(20, 23, 31, 0.88);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 6px 10px;
       display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
       font-size: 12px;
     }
-    button {
+    button, select {
       background: #252c3b; color: #f8fafc;
       border: 1px solid #475569; border-radius: 7px;
       padding: 5px 9px; font-size: 12px; cursor: pointer;
@@ -52,7 +52,7 @@
     }
     .hint {
       position: fixed; bottom: 16px; right: 16px;
-      background: rgba(20, 23, 31, 0.78);
+      background: rgba(20, 23, 31, 0.82);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 7px 10px;
@@ -66,7 +66,7 @@
 
   <div class="hud-top">
     <div class="bar">
-      <b>Furkan (1. Şahıs)</b>
+      <select id="myCharSelect"></select>
       <button id="botToggle" class="ok">Botlar: Açık (5)</button>
       <span id="syncText" style="color:#94a3b8">Senkron: hazırlanıyor</span>
     </div>
@@ -80,7 +80,7 @@
   </div>
 
   <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
-  <div class="hint">Bakmak için ekrana basılı tutup sürükle • Hareket: WASD / Joystick</div>
+  <div class="hint">Etrafa bakmak için sürükle • Hareket: WASD / Joystick</div>
 
   <script type="module">
     import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
@@ -89,12 +89,13 @@
     const roomCode = "OCAKLAR1";
     const clientId = "u_" + Math.random().toString(36).slice(2, 7);
 
-    const CHARS = [
-      { id: "enes",   name: "Enes",   shirt: 0xe5e7eb, hair: 0x2b211b, skin: 0xe2b595, hoodie: false, build: 0.96, x: -4.2, z: -6 },
-      { id: "mert",   name: "Mert",   shirt: 0x334155, hair: 0x3b2f2f, skin: 0xddb092, hoodie: false, build: 1.04, x: -2.1, z: -6.5 },
-      { id: "ruzgar", name: "Rüzgar", shirt: 0x9ca3af, hair: 0x4a3728, skin: 0xe5ba9a, hoodie: true,  build: 1.02, x:  0.0, z: -7 },
-      { id: "bartu",  name: "Bartu",  shirt: 0x18181b, hair: 0x171717, skin: 0xd9ac8e, hoodie: false, build: 1.00, x:  2.1, z: -6.5 },
-      { id: "batu",   name: "Batu",   shirt: 0x111827, hair: 0x1f2937, skin: 0xcfa082, hoodie: false, build: 1.14, x:  4.2, z: -6 },
+    const ALL_CHARS = [
+      { id: "furkan", name: "Furkan", role: "Lider",     shirt: 0x5b2a2f, hair: 0x6b442a, skin: "#e7be9e", brow: "#4b2e1b", hairStyle: "curly",  hoodie: false, build: 1.00, smile: 0.7 },
+      { id: "enes",   name: "Enes",   role: "İzci",      shirt: 0xe5e7eb, hair: 0x2b211b, skin: "#e2b595", brow: "#2b211b", hairStyle: "parted", hoodie: false, build: 0.96, smile: 0.2 },
+      { id: "mert",   name: "Mert",   role: "Koruma",    shirt: 0x334155, hair: 0x3b2f2f, skin: "#ddb092", brow: "#2e2424", hairStyle: "short",  hoodie: false, build: 1.04, smile: 0.1 },
+      { id: "ruzgar", name: "Rüzgar", role: "Ev Sahibi", shirt: 0x9ca3af, hair: 0x4a3728, skin: "#e5ba9a", brow: "#3b2b20", hairStyle: "short",  hoodie: true,  build: 1.02, smile: 0.3 },
+      { id: "bartu",  name: "Bartu",  role: "Teknik",    shirt: 0x18181b, hair: 0x171717, skin: "#d9ac8e", brow: "#141414", hairStyle: "bangs",  hoodie: false, build: 1.00, smile: 0.0 },
+      { id: "batu",   name: "Batu",   role: "Güç",       shirt: 0x111827, hair: 0x1f2937, skin: "#cfa082", brow: "#181d24", hairStyle: "short",  hoodie: false, build: 1.15, smile: 0.2 },
     ];
 
     const scene = new THREE.Scene();
@@ -106,14 +107,11 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-    // Sade test ışığı
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1f2937, 1.1);
-    scene.add(hemi);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1f2937, 1.15));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
     dirLight.position.set(5, 10, 6);
     scene.add(dirLight);
 
-    // Boş zemin + ızgara
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(80, 80),
       new THREE.MeshStandardMaterial({ color: 0x222733, roughness: 0.9 })
@@ -122,28 +120,110 @@
     scene.add(floor);
     scene.add(new THREE.GridHelper(80, 80, 0x3b4559, 0x2a3140));
 
-    // İsim etiketi oluşturucu
+    function makeFaceTexture(ch) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+
+      // Ten
+      g.fillStyle = ch.skin;
+      g.fillRect(0, 0, 256, 256);
+
+      // Hafif yanak/çene gölge
+      const grad = g.createRadialGradient(128, 125, 45, 128, 135, 135);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, "rgba(35,20,15,0.22)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+
+      // Kaşlar
+      g.strokeStyle = ch.brow;
+      g.lineWidth = ch.id === "furkan" || ch.id === "bartu" ? 10 : 7;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(54, 96); g.lineTo(106, 91);
+      g.moveTo(150, 91); g.lineTo(202, 96);
+      g.stroke();
+
+      // Gözler (gözlüksüz)
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.ellipse(82, 118, 20, 12, 0, 0, Math.PI * 2);
+      g.ellipse(174, 118, 20, 12, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = "#1c1917";
+      g.beginPath();
+      g.arc(82, 118, 8.5, 0, Math.PI * 2);
+      g.arc(174, 118, 8.5, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.arc(85, 114, 2.8, 0, Math.PI * 2);
+      g.arc(177, 114, 2.8, 0, Math.PI * 2);
+      g.fill();
+
+      // Burun
+      g.strokeStyle = "rgba(60,35,25,0.55)";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(128, 108);
+      g.lineTo(121, 152);
+      g.lineTo(138, 156);
+      g.stroke();
+
+      // Ağız
+      g.strokeStyle = "#6b3e38";
+      g.lineWidth = 5;
+      g.beginPath();
+      const curve = 6 + ch.smile * 14;
+      g.moveTo(98, 188);
+      g.quadraticCurveTo(128, 188 + curve, 158, 188);
+      g.stroke();
+
+      // Saç ön çizgisi
+      g.fillStyle = "#" + ch.hair.toString(16).padStart(6, "0");
+      if (ch.hairStyle === "bangs") {
+        g.fillRect(0, 0, 256, 74);
+      } else if (ch.hairStyle === "parted") {
+        g.beginPath();
+        g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 68);
+        g.quadraticCurveTo(128, 26, 128, 76);
+        g.quadraticCurveTo(128, 26, 0, 68);
+        g.closePath();
+        g.fill();
+      } else if (ch.hairStyle === "curly") {
+        for (let x = 12; x < 248; x += 26) {
+          g.beginPath();
+          g.arc(x, 38 + ((x / 26) % 2) * 14, 24, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else {
+        g.fillRect(0, 0, 256, 52);
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
     function makeLabel(text) {
       const c = document.createElement("canvas");
       c.width = 256; c.height = 64;
       const g = c.getContext("2d");
-      g.fillStyle = "rgba(15, 23, 42, 0.72)";
-      g.fillRect(28, 12, 200, 40);
+      g.fillStyle = "rgba(15, 23, 42, 0.78)";
+      g.fillRect(24, 12, 208, 40);
       g.fillStyle = "#f8fafc";
-      g.font = "bold 26px system-ui, sans-serif";
+      g.font = "bold 25px system-ui, sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(text, 128, 32);
-      const tex = new THREE.CanvasTexture(c);
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(1.5, 0.38, 1);
-      sprite.position.y = 2.2;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+      sprite.scale.set(1.55, 0.38, 1);
+      sprite.position.y = 2.25;
       return sprite;
     }
 
-    // 3D karakter yapıcı
-    function createCharacter(ch) {
+    function createCharacter(ch, x, z, labelText) {
       const group = new THREE.Group();
       const s = ch.build;
 
@@ -151,8 +231,8 @@
       const shirtMat = new THREE.MeshStandardMaterial({ color: ch.shirt });
       const hairMat = new THREE.MeshStandardMaterial({ color: ch.hair });
       const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const faceMat = new THREE.MeshStandardMaterial({ map: makeFaceTexture(ch) });
 
-      // Bacaklar
       const legGeo = new THREE.BoxGeometry(0.22 * s, 0.78, 0.24);
       const leftLeg = new THREE.Mesh(legGeo, pantMat);
       leftLeg.position.set(-0.15 * s, 0.39, 0);
@@ -160,12 +240,19 @@
       rightLeg.position.set(0.15 * s, 0.39, 0);
       group.add(leftLeg, rightLeg);
 
-      // Gövde
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.72, 0.3), shirtMat);
       body.position.y = 1.14;
       group.add(body);
 
-      // Kollar
+      if (ch.hoodie) {
+        const cordMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb });
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.04), cordMat);
+        c1.position.set(-0.06, 1.32, 0.16);
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.04), cordMat);
+        c2.position.set(0.06, 1.32, 0.16);
+        group.add(c1, c2);
+      }
+
       const armGeo = new THREE.BoxGeometry(0.17 * s, 0.62, 0.19);
       const leftArm = new THREE.Mesh(armGeo, shirtMat);
       leftArm.position.set(-0.39 * s, 1.16, 0);
@@ -173,33 +260,61 @@
       rightArm.position.set(0.39 * s, 1.16, 0);
       group.add(leftArm, rightArm);
 
-      // Kafa
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.36), skinMat);
+      // Kafa: ön yüz dokulu, diğer taraflar saç/ten
+      const headMats = [skinMat, skinMat, hairMat, skinMat, faceMat, hairMat];
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.38), headMats);
       head.position.y = 1.72;
       group.add(head);
 
-      // Saç
-      const hair = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.14, 0.39), hairMat);
-      hair.position.y = 1.88;
-      group.add(hair);
+      const hairCap = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.14, 0.41), hairMat);
+      hairCap.position.y = 1.91;
+      group.add(hairCap);
 
-      // İsim etiketi
-      group.add(makeLabel(ch.name + " (Bot)"));
-
-      group.position.set(ch.x, 0, ch.z);
-      group.userData = { baseX: ch.x, baseZ: ch.z, leftLeg, rightLeg, leftArm, rightArm, body, head };
+      group.add(makeLabel(labelText));
+      group.position.set(x, 0, z);
+      group.userData = { baseX: x, baseZ: z, leftLeg, rightLeg, leftArm, rightArm, body };
       return group;
     }
 
     const botGroup = new THREE.Group();
-    const botMeshes = CHARS.map(ch => {
-      const m = createCharacter(ch);
-      botGroup.add(m);
-      return m;
-    });
-    scene.add(botGroup);
+    let botMeshes = [];
+    let myCharId = "furkan";
 
-    // 1. Şahıs kamera kontrolü (Furkan'ın gözü)
+    const selectEl = document.getElementById("myCharSelect");
+    ALL_CHARS.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = `${c.name} (1. Şahıs)`;
+      selectEl.appendChild(opt);
+    });
+    selectEl.value = myCharId;
+
+    function rebuildBots() {
+      while (botGroup.children.length) botGroup.remove(botGroup.children[0]);
+      const others = ALL_CHARS.filter(c => c.id !== myCharId).slice(0, 5);
+      const positions = [
+        [-4.4, -6.0],
+        [-2.2, -6.5],
+        [ 0.0, -7.0],
+        [ 2.2, -6.5],
+        [ 4.4, -6.0],
+      ];
+      botMeshes = others.map((ch, i) => {
+        const [x, z] = positions[i];
+        const m = createCharacter(ch, x, z, `${ch.name} (Bot)`);
+        botGroup.add(m);
+        return m;
+      });
+    }
+    scene.add(botGroup);
+    rebuildBots();
+
+    selectEl.onchange = () => {
+      myCharId = selectEl.value;
+      rebuildBots();
+      pushPos();
+    };
+
     const player = { x: 0, y: 1.65, z: 0, yaw: 0, pitch: 0 };
     let animMode = "idle";
     let botsEnabled = true;
@@ -209,21 +324,17 @@
     window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
     window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 
-    // Ekrana basılı tutup etrafa bakma (mobil + PC)
     let looking = false, lastX = 0, lastY = 0;
     const viewEl = document.getElementById("view");
     viewEl.addEventListener("pointerdown", e => { looking = true; lastX = e.clientX; lastY = e.clientY; });
     window.addEventListener("pointerup", () => { looking = false; });
     window.addEventListener("pointermove", e => {
       if (!looking) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
+      player.yaw -= (e.clientX - lastX) * 0.0045;
+      player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - (e.clientY - lastY) * 0.0045));
       lastX = e.clientX; lastY = e.clientY;
-      player.yaw -= dx * 0.0045;
-      player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - dy * 0.0045));
     });
 
-    // Sol joystick
     const pad = document.getElementById("pad");
     const stick = document.getElementById("stick");
     function setStick(cx, cy) {
@@ -242,7 +353,6 @@
     pad.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") setStick(e.clientX, e.clientY); });
     pad.addEventListener("pointerup", () => { stick.style.transform = "translate(0,0)"; joy = { x: 0, y: 0 }; });
 
-    // UI butonları
     const botToggle = document.getElementById("botToggle");
     botToggle.onclick = () => {
       botsEnabled = !botsEnabled;
@@ -262,14 +372,13 @@
       player.x = 0; player.z = 0; player.yaw = 0; player.pitch = 0;
     };
 
-    // Firebase canlı konum gönderimi
     const syncText = document.getElementById("syncText");
     async function pushPos() {
       try {
         await fetch(`${FIREBASE_DB_URL}/rooms/${roomCode}/players/${clientId}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ char: "furkan", x: player.x, z: player.z, yaw: player.yaw, anim: animMode, ts: Date.now() })
+          body: JSON.stringify({ char: myCharId, x: player.x, z: player.z, yaw: player.yaw, anim: animMode, ts: Date.now() })
         });
         syncText.textContent = `Senkron: Online (${roomCode})`;
       } catch (_) {
@@ -292,9 +401,7 @@
       const t = now / 1000;
       last = now;
 
-      // Hareket girdisi
-      let moveF = -joy.y;
-      let moveR = joy.x;
+      let moveF = -joy.y, moveR = joy.x;
       if (keys["w"] || keys["arrowup"]) moveF += 1;
       if (keys["s"] || keys["arrowdown"]) moveF -= 1;
       if (keys["d"] || keys["arrowright"]) moveR += 1;
@@ -307,13 +414,11 @@
         player.z += (-cos * moveF - sin * moveR) * speed * dt;
       }
 
-      // 1. şahıs kamera
       camera.position.set(player.x, player.y, player.z);
       camera.rotation.order = "YXZ";
       camera.rotation.y = player.yaw;
       camera.rotation.x = player.pitch;
 
-      // 5 botun animasyonları
       botMeshes.forEach((m, i) => {
         const u = m.userData;
         const rate = animMode === "run" ? 12 : animMode === "walk" ? 6.5 : 2.5;
