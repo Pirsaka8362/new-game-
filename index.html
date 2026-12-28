@@ -90,12 +90,12 @@
     const clientId = "u_" + Math.random().toString(36).slice(2, 7);
 
     const ALL_CHARS = [
-      { id: "furkan", name: "Furkan", role: "Lider",     shirt: 0x5b2a2f, hair: 0x6b442a, skin: "#e7be9e", brow: "#4b2e1b", hairStyle: "curly",  hoodie: false, build: 1.00, smile: 0.7 },
-      { id: "enes",   name: "Enes",   role: "İzci",      shirt: 0xe5e7eb, hair: 0x2b211b, skin: "#e2b595", brow: "#2b211b", hairStyle: "parted", hoodie: false, build: 0.96, smile: 0.2 },
-      { id: "mert",   name: "Mert",   role: "Koruma",    shirt: 0x334155, hair: 0x3b2f2f, skin: "#ddb092", brow: "#2e2424", hairStyle: "short",  hoodie: false, build: 1.04, smile: 0.1 },
-      { id: "ruzgar", name: "Rüzgar", role: "Ev Sahibi", shirt: 0x9ca3af, hair: 0x4a3728, skin: "#e5ba9a", brow: "#3b2b20", hairStyle: "short",  hoodie: true,  build: 1.02, smile: 0.3 },
-      { id: "bartu",  name: "Bartu",  role: "Teknik",    shirt: 0x18181b, hair: 0x171717, skin: "#d9ac8e", brow: "#141414", hairStyle: "bangs",  hoodie: false, build: 1.00, smile: 0.0 },
-      { id: "batu",   name: "Batu",   role: "Güç",       shirt: 0x111827, hair: 0x1f2937, skin: "#cfa082", brow: "#181d24", hairStyle: "short",  hoodie: false, build: 1.15, smile: 0.2 },
+      { id: "furkan", name: "Furkan", role: "Lider",     shirt: 0x5b2a2f, hair: 0x6b442a, skin: "#ecc3a4", brow: "#4b2e1b", hairStyle: "curly",  hoodie: false, build: 1.00, jawW: 1.02, headH: 1.02, smile: 0.85, eyeY: 122, browThick: 11 },
+      { id: "enes",   name: "Enes",   role: "İzci",      shirt: 0xe5e7eb, hair: 0x2b211b, skin: "#e6ba9b", brow: "#2b211b", hairStyle: "parted", hoodie: false, build: 0.94, jawW: 0.90, headH: 1.12, smile: 0.25, eyeY: 128, browThick: 6  },
+      { id: "mert",   name: "Mert",   role: "Koruma",    shirt: 0x334155, hair: 0x3b2f2f, skin: "#dfb395", brow: "#2e2424", hairStyle: "short",  hoodie: false, build: 1.04, jawW: 1.06, headH: 1.03, smile: 0.10, eyeY: 120, browThick: 8  },
+      { id: "ruzgar", name: "Rüzgar", role: "Ev Sahibi", shirt: 0x9ca3af, hair: 0x4a3728, skin: "#e8be9e", brow: "#3b2b20", hairStyle: "short",  hoodie: true,  build: 1.02, jawW: 1.00, headH: 1.04, smile: 0.35, eyeY: 121, browThick: 7  },
+      { id: "bartu",  name: "Bartu",  role: "Teknik",    shirt: 0x18181b, hair: 0x171717, skin: "#dbb092", brow: "#141414", hairStyle: "bangs",  hoodie: false, build: 1.00, jawW: 0.98, headH: 1.06, smile: 0.05, eyeY: 126, browThick: 11 },
+      { id: "batu",   name: "Batu",   role: "Güç",       shirt: 0x111827, hair: 0x1f2937, skin: "#d1a385", brow: "#181d24", hairStyle: "short",  hoodie: false, build: 1.16, jawW: 1.16, headH: 1.02, smile: 0.20, eyeY: 121, browThick: 9  },
     ];
 
     const scene = new THREE.Scene();
@@ -125,82 +125,100 @@
       c.width = 256; c.height = 256;
       const g = c.getContext("2d");
 
-      // Ten
       g.fillStyle = ch.skin;
       g.fillRect(0, 0, 256, 256);
 
-      // Hafif yanak/çene gölge
-      const grad = g.createRadialGradient(128, 125, 45, 128, 135, 135);
-      grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(1, "rgba(35,20,15,0.22)");
+      // Oval yüz hatları gölgesi
+      const grad = g.createRadialGradient(128, 126, 40, 128, 138, 122);
+      grad.addColorStop(0, "rgba(255,255,255,0.06)");
+      grad.addColorStop(0.75, "rgba(0,0,0,0.08)");
+      grad.addColorStop(1, "rgba(28,16,12,0.34)");
       g.fillStyle = grad;
       g.fillRect(0, 0, 256, 256);
 
+      // Hafif yanak allığı/ton farkı
+      g.fillStyle = "rgba(180, 95, 85, 0.14)";
+      g.beginPath();
+      g.ellipse(72, 152, 24, 14, 0, 0, Math.PI * 2);
+      g.ellipse(184, 152, 24, 14, 0, 0, Math.PI * 2);
+      g.fill();
+
       // Kaşlar
       g.strokeStyle = ch.brow;
-      g.lineWidth = ch.id === "furkan" || ch.id === "bartu" ? 10 : 7;
+      g.lineWidth = ch.browThick;
       g.lineCap = "round";
       g.beginPath();
-      g.moveTo(54, 96); g.lineTo(106, 91);
-      g.moveTo(150, 91); g.lineTo(202, 96);
+      g.moveTo(52, ch.eyeY - 22); g.quadraticCurveTo(80, ch.eyeY - 30, 108, ch.eyeY - 24);
+      g.moveTo(148, ch.eyeY - 24); g.quadraticCurveTo(176, ch.eyeY - 30, 204, ch.eyeY - 22);
       g.stroke();
 
       // Gözler (gözlüksüz)
+      const eyeR = ch.id === "furkan" ? 13 : 11;
       g.fillStyle = "#ffffff";
       g.beginPath();
-      g.ellipse(82, 118, 20, 12, 0, 0, Math.PI * 2);
-      g.ellipse(174, 118, 20, 12, 0, 0, Math.PI * 2);
+      g.ellipse(82, ch.eyeY, 21, eyeR, 0, 0, Math.PI * 2);
+      g.ellipse(174, ch.eyeY, 21, eyeR, 0, 0, Math.PI * 2);
       g.fill();
 
       g.fillStyle = "#1c1917";
       g.beginPath();
-      g.arc(82, 118, 8.5, 0, Math.PI * 2);
-      g.arc(174, 118, 8.5, 0, Math.PI * 2);
+      g.arc(82, ch.eyeY, 8.2, 0, Math.PI * 2);
+      g.arc(174, ch.eyeY, 8.2, 0, Math.PI * 2);
       g.fill();
 
       g.fillStyle = "#ffffff";
       g.beginPath();
-      g.arc(85, 114, 2.8, 0, Math.PI * 2);
-      g.arc(177, 114, 2.8, 0, Math.PI * 2);
+      g.arc(85, ch.eyeY - 3.5, 2.7, 0, Math.PI * 2);
+      g.arc(177, ch.eyeY - 3.5, 2.7, 0, Math.PI * 2);
       g.fill();
 
       // Burun
-      g.strokeStyle = "rgba(60,35,25,0.55)";
-      g.lineWidth = 4;
+      g.strokeStyle = "rgba(65,38,28,0.58)";
+      g.lineWidth = 4.2;
       g.beginPath();
-      g.moveTo(128, 108);
-      g.lineTo(121, 152);
-      g.lineTo(138, 156);
+      g.moveTo(128, ch.eyeY - 6);
+      g.lineTo(122, ch.eyeY + 34);
+      g.quadraticCurveTo(130, ch.eyeY + 41, 140, ch.eyeY + 35);
       g.stroke();
 
       // Ağız
-      g.strokeStyle = "#6b3e38";
+      g.strokeStyle = "#6e3f3a";
       g.lineWidth = 5;
+      g.lineCap = "round";
       g.beginPath();
-      const curve = 6 + ch.smile * 14;
-      g.moveTo(98, 188);
-      g.quadraticCurveTo(128, 188 + curve, 158, 188);
+      const mouthY = ch.eyeY + 68;
+      const curve = 4 + ch.smile * 16;
+      g.moveTo(98, mouthY);
+      g.quadraticCurveTo(128, mouthY + curve, 158, mouthY);
       g.stroke();
 
-      // Saç ön çizgisi
+      // Saç ön çizgisi (karaktere özel)
       g.fillStyle = "#" + ch.hair.toString(16).padStart(6, "0");
       if (ch.hairStyle === "bangs") {
-        g.fillRect(0, 0, 256, 74);
+        g.beginPath();
+        g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 86);
+        g.quadraticCurveTo(128, 96, 0, 84);
+        g.closePath();
+        g.fill();
       } else if (ch.hairStyle === "parted") {
         g.beginPath();
-        g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 68);
-        g.quadraticCurveTo(128, 26, 128, 76);
-        g.quadraticCurveTo(128, 26, 0, 68);
+        g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 82);
+        g.quadraticCurveTo(175, 42, 128, 92);
+        g.quadraticCurveTo(80, 42, 0, 82);
         g.closePath();
         g.fill();
       } else if (ch.hairStyle === "curly") {
-        for (let x = 12; x < 248; x += 26) {
+        for (let x = 8; x <= 248; x += 24) {
           g.beginPath();
-          g.arc(x, 38 + ((x / 26) % 2) * 14, 24, 0, Math.PI * 2);
+          g.arc(x, 42 + ((Math.floor(x / 24) % 2) * 18), 26, 0, Math.PI * 2);
           g.fill();
         }
       } else {
-        g.fillRect(0, 0, 256, 52);
+        g.beginPath();
+        g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 62);
+        g.quadraticCurveTo(128, 48, 0, 62);
+        g.closePath();
+        g.fill();
       }
 
       return new THREE.CanvasTexture(c);
@@ -219,7 +237,7 @@
       g.fillText(text, 128, 32);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
       sprite.scale.set(1.55, 0.38, 1);
-      sprite.position.y = 2.25;
+      sprite.position.y = 2.3;
       return sprite;
     }
 
@@ -227,52 +245,92 @@
       const group = new THREE.Group();
       const s = ch.build;
 
-      const skinMat = new THREE.MeshStandardMaterial({ color: ch.skin });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: ch.shirt });
-      const hairMat = new THREE.MeshStandardMaterial({ color: ch.hair });
-      const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-      const faceMat = new THREE.MeshStandardMaterial({ map: makeFaceTexture(ch) });
+      const skinMat = new THREE.MeshStandardMaterial({ color: ch.skin, roughness: 0.78 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: ch.shirt, roughness: 0.85 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: ch.hair, roughness: 0.9 });
+      const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+      const faceMat = new THREE.MeshStandardMaterial({ map: makeFaceTexture(ch), roughness: 0.75 });
 
-      const legGeo = new THREE.BoxGeometry(0.22 * s, 0.78, 0.24);
+      // Bacaklar
+      const legGeo = new THREE.CapsuleGeometry(0.11 * s, 0.56, 6, 10);
       const leftLeg = new THREE.Mesh(legGeo, pantMat);
       leftLeg.position.set(-0.15 * s, 0.39, 0);
       const rightLeg = new THREE.Mesh(legGeo, pantMat);
       rightLeg.position.set(0.15 * s, 0.39, 0);
       group.add(leftLeg, rightLeg);
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56 * s, 0.72, 0.3), shirtMat);
+      // Gövde (yumuşak kapsül/yuvarlak omuz)
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24 * s, 0.34, 8, 12), shirtMat);
+      body.scale.set(1.12, 1.0, 0.72);
       body.position.y = 1.14;
       group.add(body);
 
       if (ch.hoodie) {
-        const cordMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb });
-        const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.04), cordMat);
-        c1.position.set(-0.06, 1.32, 0.16);
-        const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.04), cordMat);
-        c2.position.set(0.06, 1.32, 0.16);
-        group.add(c1, c2);
+        const hood = new THREE.Mesh(new THREE.TorusGeometry(0.20 * s, 0.06, 8, 16), shirtMat);
+        hood.rotation.x = Math.PI / 2;
+        hood.position.set(0, 1.47, -0.04);
+        group.add(hood);
       }
 
-      const armGeo = new THREE.BoxGeometry(0.17 * s, 0.62, 0.19);
+      // Kollar
+      const armGeo = new THREE.CapsuleGeometry(0.08 * s, 0.42, 6, 10);
       const leftArm = new THREE.Mesh(armGeo, shirtMat);
-      leftArm.position.set(-0.39 * s, 1.16, 0);
+      leftArm.position.set(-0.37 * s, 1.14, 0);
       const rightArm = new THREE.Mesh(armGeo, shirtMat);
-      rightArm.position.set(0.39 * s, 1.16, 0);
+      rightArm.position.set(0.37 * s, 1.14, 0);
       group.add(leftArm, rightArm);
 
-      // Kafa: ön yüz dokulu, diğer taraflar saç/ten
-      const headMats = [skinMat, skinMat, hairMat, skinMat, faceMat, hairMat];
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.38), headMats);
-      head.position.y = 1.72;
-      group.add(head);
+      // Yuvarlak/oval kafa (küre + çene/yanak oranı)
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 1.74;
 
-      const hairCap = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.14, 0.41), hairMat);
-      hairCap.position.y = 1.91;
-      group.add(hairCap);
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.235, 22, 18), skinMat);
+      headSphere.scale.set(ch.jawW, ch.headH, 0.96);
+      headGroup.add(headSphere);
 
+      // Ön yüz plakası (kavisli küre üzerinde net yüz)
+      const facePlane = new THREE.Mesh(new THREE.CircleGeometry(0.215, 24), faceMat);
+      facePlane.scale.set(ch.jawW * 0.96, ch.headH * 0.98, 1);
+      facePlane.position.set(0, -0.01, 0.222);
+      headGroup.add(facePlane);
+
+      // Kulaklar (kulaklıksız)
+      const earGeo = new THREE.SphereGeometry(0.052, 10, 10);
+      const leftEar = new THREE.Mesh(earGeo, skinMat);
+      leftEar.position.set(-0.235 * ch.jawW, -0.02, 0);
+      const rightEar = new THREE.Mesh(earGeo, skinMat);
+      rightEar.position.set(0.235 * ch.jawW, -0.02, 0);
+      headGroup.add(leftEar, rightEar);
+
+      // Saç (stiline göre)
+      if (ch.hairStyle === "curly") {
+        for (let i = 0; i < 11; i++) {
+          const ang = (i / 10) * Math.PI * 1.15 - Math.PI * 0.08;
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), hairMat);
+          puff.position.set(Math.cos(ang) * 0.19 * ch.jawW, 0.11 + Math.sin(ang) * 0.12, 0.05 + (i % 2) * 0.06);
+          headGroup.add(puff);
+        }
+      } else if (ch.hairStyle === "parted") {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.246, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+        cap.scale.set(ch.jawW * 1.02, ch.headH * 1.02, 1.01);
+        cap.position.y = 0.03;
+        headGroup.add(cap);
+      } else if (ch.hairStyle === "bangs") {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.248, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+        cap.scale.set(ch.jawW * 1.03, ch.headH * 1.02, 1.02);
+        cap.position.y = 0.04;
+        headGroup.add(cap);
+      } else {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.244, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+        cap.scale.set(ch.jawW * 1.01, ch.headH, 1.0);
+        cap.position.y = 0.04;
+        headGroup.add(cap);
+      }
+
+      group.add(headGroup);
       group.add(makeLabel(labelText));
       group.position.set(x, 0, z);
-      group.userData = { baseX: x, baseZ: z, leftLeg, rightLeg, leftArm, rightArm, body };
+      group.userData = { baseX: x, baseZ: z, leftLeg, rightLeg, leftArm, rightArm, body, headGroup };
       return group;
     }
 
