@@ -3,19 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ocaklar — FPS Karakter Testi</title>
+  <title>Ocaklar — FPS Korku</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    body { background: #0d1015; color: #e5e7eb; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; height: 100dvh; width: 100vw; }
+    body { background: #06090f; color: #e5e7eb; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow: hidden; height: 100dvh; width: 100vw; }
     #view { width: 100%; height: 100%; display: block; }
     .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; pointer-events: none; z-index: 10; }
-    .bar { pointer-events: auto; background: rgba(15, 19, 26, 0.88); border: 1px solid #334155; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
-    button, select { background: #1f2633; color: #f8fafc; border: 1px solid #475569; border-radius: 7px; padding: 5px 9px; font-size: 12px; cursor: pointer; }
+    .bar { pointer-events: auto; background: rgba(10, 14, 22, 0.88); border: 1px solid #334155; border-radius: 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+    button, select { background: #1a2230; color: #f8fafc; border: 1px solid #475569; border-radius: 7px; padding: 5px 9px; font-size: 12px; cursor: pointer; }
     button.active { background: #991b1b; border-color: #ef4444; font-weight: 600; }
     button.ok { background: #14532d; border-color: #22c55e; }
+    .quest { position: fixed; top: 56px; left: 10px; background: rgba(10, 14, 22, 0.84); border: 1px solid #334155; border-radius: 10px; padding: 7px 12px; font-size: 12px; z-index: 10; pointer-events: none; }
+    .prompt { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); background: rgba(15, 23, 42, 0.92); border: 1px solid #f59e0b; color: #fef3c7; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.15s; pointer-events: none; z-index: 10; }
     .pad { position: fixed; left: 16px; bottom: 16px; width: 104px; height: 104px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); touch-action: none; z-index: 10; }
     .stick { position: absolute; left: 34px; top: 34px; width: 36px; height: 36px; border-radius: 50%; background: rgba(239,68,68,0.85); }
-    .hint { position: fixed; bottom: 16px; right: 16px; background: rgba(15, 19, 26, 0.84); border: 1px solid #334155; border-radius: 10px; padding: 7px 10px; font-size: 12px; color: #cbd5e1; pointer-events: none; }
+    .actions { position: fixed; right: 16px; bottom: 62px; display: flex; gap: 6px; z-index: 10; }
+    .hint { position: fixed; bottom: 16px; right: 16px; background: rgba(10, 14, 22, 0.84); border: 1px solid #334155; border-radius: 10px; padding: 7px 10px; font-size: 12px; color: #cbd5e1; pointer-events: none; }
     .vhs { position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px); mix-blend-mode: overlay; }
   </style>
 </head>
@@ -26,7 +29,6 @@
     <div class="bar">
       <select id="myCharSelect"></select>
       <button id="botToggle" class="ok">Botlar: Açık (5)</button>
-      <span id="modelStatus" style="color:#fbbf24">Model: kontrol ediliyor</span>
       <span id="syncText" style="color:#94a3b8">Senkron: hazırlanıyor</span>
     </div>
     <div class="bar" id="animBar">
@@ -37,8 +39,14 @@
       <button id="resetBtn">Konumu Sıfırla</button>
     </div>
   </div>
+  <div class="quest" id="questHud"></div>
+  <div class="prompt" id="promptHud"></div>
   <div class="pad" id="pad"><div class="stick" id="stick"></div></div>
-  <div class="hint">Bakmak için sürükle • Hareket: WASD / Joystick</div>
+  <div class="actions">
+    <button id="torchBtn">Fener [F]</button>
+    <button id="interactBtn">Etkileş [E]</button>
+  </div>
+  <div class="hint">Sürükle: Bak • WASD: Yürü • Shift: Koş • E: Görev • F: Fener</div>
   <script type="module" src="./game.js"></script>
 </body>
 </html>
